@@ -7,7 +7,9 @@ module.exports = async (req, res) => {
   if (!date) return json(res, 400, { error: 'Missing date' });
 
   const { data, error } = await supabase
-    .from('orders').select('*').eq('date', date);
+    .from('orders').select('*')
+    .eq('date', date)
+    .eq('status', 'completed');
 
   if (error) return json(res, 500, { error: error.message });
 
@@ -27,7 +29,6 @@ module.exports = async (req, res) => {
     });
   });
 
-  // Sort by highest quantity, then highest revenue
   const sortedItems = Object.values(itemAgg).sort((a, b) => {
     if (b.quantity !== a.quantity) return b.quantity - a.quantity;
     return b.revenue - a.revenue;

@@ -2,6 +2,7 @@
   "version": 2,
   "rewrites": [
     { "source": "/", "destination": "/pos.html" },
+    { "source": "/api/pending", "destination": "/api/pending" },
     { "source": "/api/orders/today", "destination": "/api/orders-today" },
     { "source": "/api/orders", "destination": "/api/orders" },
     { "source": "/api/menu/item/:id/delete", "destination": "/api/menu-item?id=:id&action=delete" },

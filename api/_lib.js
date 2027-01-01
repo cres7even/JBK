@@ -1,11 +1,9 @@
 // ============================================================
 // SHARED LIBRARY FOR ALL API FUNCTIONS
-// Combines: Supabase client + IST time helpers + response helpers
 // ============================================================
 
 const { createClient } = require('@supabase/supabase-js');
 
-// ----- Supabase client -----
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_KEY;
 
@@ -17,7 +15,6 @@ const supabase = createClient(url || 'http://localhost', key || 'anon', {
   auth: { persistSession: false }
 });
 
-// ----- IST time helpers -----
 function getISTTime() {
   const now = new Date();
   const istOffset = 5.5 * 60 * 60 * 1000;
@@ -36,7 +33,6 @@ function getISTTimeString() {
   return `${h}:${m}:${s} IST`;
 }
 
-// ----- HTTP helpers -----
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
@@ -55,7 +51,6 @@ async function readBody(req) {
   });
 }
 
-// ----- Shared row -> API shape mapper -----
 function rowToOrder(r) {
   return {
     token: r.token,
@@ -66,6 +61,8 @@ function rowToOrder(r) {
     items: r.items,
     payment: r.payment,
     orderType: r.order_type || 'dine_in',
+    note: r.note || '',
+    status: r.status || 'completed',
     total: r.total,
     cancelled: r.cancelled,
     cancelledAt: r.cancelled_at

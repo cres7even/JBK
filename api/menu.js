@@ -24,7 +24,9 @@ module.exports = async (req, res) => {
       fullPieces: row.full_pieces || '',
       mixEligible: row.mix_eligible,
       altEligible: row.alt_eligible,
-      piecePrice: row.piece_price || 0
+      piecePrice: row.piece_price || 0,
+      alt1Price: row.alt1_price != null ? row.alt1_price : 15,
+      alt3Price: row.alt3_price != null ? row.alt3_price : 40
     };
     if (!item.halfPlate) { delete item.halfPieces; }
     if (!menu[row.category]) menu[row.category] = [];

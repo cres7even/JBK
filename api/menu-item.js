@@ -2,9 +2,8 @@ const { supabase, json, readBody } = require('./_lib');
 
 module.exports = async (req, res) => {
   const id = req.query.id || (req.url.split('/').filter(Boolean).pop() || '').split('?')[0];
-  const action = req.query.action; // 'create' | 'delete' | undefined
+  const action = req.query.action;
 
-  // ---------- DELETE = soft-delete item ----------
   if (req.method === 'DELETE') {
     if (!id) return json(res, 400, { error: 'Missing item id' });
     const { error } = await supabase
@@ -15,12 +14,9 @@ module.exports = async (req, res) => {
     return json(res, 200, { success: true });
   }
 
-  // ---------- POST = create new item ----------
   if (req.method === 'POST') {
     const body = await readBody(req);
-    if (!body.name || !body.category) {
-      return json(res, 400, { error: 'Missing name or category' });
-    }
+    if (!body.name || !body.category) return json(res, 400, { error: 'Missing name or category' });
 
     const prefix = body.category === 'dosa' ? 'd' : (body.category === 'beverages' ? 'b' : 'g');
     const cleanName = (body.name || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
@@ -31,38 +27,9 @@ module.exports = async (req, res) => {
     const { data: existing } = await supabase
       .from('menu_items').select('id, active').eq('id', itemId).maybeSingle();
 
-    if (existing && existing.active) {
-      return json(res, 409, { error: 'Item id already exists' });
-    }
+    if (existing && existing.active) return json(res, 409, { error: 'Item id already exists' });
 
-    if (existing && !existing.active) {
-      const update = {
-        name: body.name,
-        price: body.price || 0,
-        emoji: body.emoji || '',
-        half_plate: !!body.halfPlate,
-        half_price: body.halfPrice || 0,
-        half_pieces: body.halfPieces || '',
-        full_pieces: body.fullPieces || '',
-        mix_eligible: !!body.mixEligible,
-        alt_eligible: !!body.altEligible,
-        piece_price: body.piecePrice || 0,
-        category: body.category,
-        active: true,
-        updated_at: new Date().toISOString()
-      };
-      const { error } = await supabase.from('menu_items').update(update).eq('id', itemId);
-      if (error) return json(res, 500, { error: error.message });
-      return json(res, 200, { success: true, reactivated: true });
-    }
-
-    const { data: maxRows } = await supabase
-      .from('menu_items').select('sort_order')
-      .order('sort_order', { ascending: false }).limit(1);
-    const sortOrder = maxRows && maxRows[0] ? (maxRows[0].sort_order || 0) + 1 : 0;
-
-    const newItem = {
-      id: itemId,
+    const baseFields = {
       name: body.name,
       price: body.price || 0,
       emoji: body.emoji || '',
@@ -73,21 +40,33 @@ module.exports = async (req, res) => {
       mix_eligible: !!body.mixEligible,
       alt_eligible: !!body.altEligible,
       piece_price: body.piecePrice || 0,
+      alt1_price: body.alt1Price !== undefined ? body.alt1Price : 15,
+      alt3_price: body.alt3Price !== undefined ? body.alt3Price : 40,
       category: body.category,
-      sort_order: sortOrder,
-      active: true
+      active: true,
+      updated_at: new Date().toISOString()
     };
 
+    if (existing && !existing.active) {
+      const { error } = await supabase.from('menu_items').update(baseFields).eq('id', itemId);
+      if (error) return json(res, 500, { error: error.message });
+      return json(res, 200, { success: true, reactivated: true });
+    }
+
+    const { data: maxRows } = await supabase
+      .from('menu_items').select('sort_order')
+      .order('sort_order', { ascending: false }).limit(1);
+    const sortOrder = maxRows && maxRows[0] ? (maxRows[0].sort_order || 0) + 1 : 0;
+
+    const newItem = { id: itemId, ...baseFields, sort_order: sortOrder };
     const { error } = await supabase.from('menu_items').insert(newItem);
     if (error) return json(res, 500, { error: error.message });
     return json(res, 201, { success: true, item: newItem });
   }
 
-  // ---------- PUT = update or soft-delete ----------
   if (req.method === 'PUT') {
     if (!id) return json(res, 400, { error: 'Missing item id' });
 
-    // Soft delete path: PUT /api/menu/item/:id?action=delete
     if (action === 'delete' || req.url.includes('/delete')) {
       const { error } = await supabase
         .from('menu_items')
@@ -97,7 +76,6 @@ module.exports = async (req, res) => {
       return json(res, 200, { success: true });
     }
 
-    // Normal update path
     const body = await readBody(req);
     const update = {};
     if (body.name !== undefined) update.name = body.name;
@@ -110,6 +88,8 @@ module.exports = async (req, res) => {
     if (body.mixEligible !== undefined) update.mix_eligible = body.mixEligible;
     if (body.altEligible !== undefined) update.alt_eligible = body.altEligible;
     if (body.piecePrice !== undefined) update.piece_price = body.piecePrice;
+    if (body.alt1Price !== undefined) update.alt1_price = body.alt1Price;
+    if (body.alt3Price !== undefined) update.alt3_price = body.alt3Price;
     if (body.category !== undefined) update.category = body.category;
     update.updated_at = new Date().toISOString();
 
