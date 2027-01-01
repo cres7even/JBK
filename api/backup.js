@@ -15,6 +15,8 @@ module.exports = async (req, res) => {
   const totalSales = active.reduce((s, o) => s + o.total, 0);
   const cashSales = active.filter(o => o.payment === 'Cash').reduce((s, o) => s + o.total, 0);
   const upiSales = active.filter(o => o.payment === 'UPI').reduce((s, o) => s + o.total, 0);
+  const dineInSales = active.filter(o => (o.order_type || 'dine_in') === 'dine_in').reduce((s, o) => s + o.total, 0);
+  const takeAwaySales = active.filter(o => o.order_type === 'take_away').reduce((s, o) => s + o.total, 0);
 
   const itemAgg = {};
   active.forEach(order => {
@@ -33,6 +35,7 @@ module.exports = async (req, res) => {
 
   return json(res, 200, {
     date, totalOrders: active.length, totalSales, cashSales, upiSales,
+    dineInSales, takeAwaySales,
     items: sortedItems, orders: active
   });
 };

@@ -65,6 +65,7 @@ function rowToOrder(r) {
     customer: r.customer,
     items: r.items,
     payment: r.payment,
+    orderType: r.order_type || 'dine_in',
     total: r.total,
     cancelled: r.cancelled,
     cancelledAt: r.cancelled_at
