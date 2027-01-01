@@ -848,7 +848,9 @@ function handleItemClick(id) {
 
 /* ============================================================
    UNIFIED PLATE SELECTION MODAL (Full / Half / Alternate 1 Piece)
-   Alternate price rule: qty===3 ? 40 : qty*15
+   Displayed prices are FIXED (50 / 25 / 15).
+   Internal alternate rule: qty===3 ? 40 : qty*15.
+   changePlateQty updates only qty + total in place (no flicker).
    ============================================================ */
 function altPriceForQty(q) {
   q = Number(q) || 0;
@@ -875,9 +877,7 @@ function renderPlateModal() {
     rows += plateRowHTML('Half', 'Half Plate', item.halfPieces || '', item.halfPrice, sel.Half);
   }
   if (item.altEligible) {
-    const altQty = sel.Alt || 0;
-    const altPrice = altQty > 0 ? altPriceForQty(altQty) : 15;
-    rows += plateRowHTML('Alt', 'Alternate 1 Piece', '1 pc', altPrice, altQty);
+    rows += plateRowHTML('Alt', 'Alternate 1 Piece', '1 pc', 15, sel.Alt);
   }
 
   const total = calcPlateTotal(item, sel);
@@ -910,7 +910,7 @@ function plateRowHTML(key, title, sub, price, qty) {
       <div class="plate-row-price">₹${price}</div>
       <div class="plate-qty">
         <button class="qty-btn" onclick="changePlateQty('${key}',-1)">−</button>
-        <span class="qty-value">${qty}</span>
+        <span class="qty-value" id="plate-qty-${key}">${qty}</span>
         <button class="qty-btn" onclick="changePlateQty('${key}',1)">+</button>
       </div>
     </div>
@@ -918,9 +918,13 @@ function plateRowHTML(key, title, sub, price, qty) {
 }
 
 function changePlateQty(key, delta) {
-  if (!PLATE_SELECTIONS) return;
-  PLATE_SELECTIONS[key] = Math.max(0, (PLATE_SELECTIONS[key] || 0) + delta);
-  renderPlateModal();
+  if (!PLATE_SELECTIONS || !PLATE_CONTEXT) return;
+  const newVal = Math.max(0, (PLATE_SELECTIONS[key] || 0) + delta);
+  PLATE_SELECTIONS[key] = newVal;
+  const qtyEl = document.getElementById('plate-qty-' + key);
+  if (qtyEl) qtyEl.textContent = newVal;
+  const totalEl = document.getElementById('plate-total-value');
+  if (totalEl) totalEl.textContent = '₹' + calcPlateTotal(PLATE_CONTEXT.item, PLATE_SELECTIONS);
 }
 
 function calcPlateTotal(item, sel) {
