@@ -325,6 +325,10 @@ input, select { font-family: inherit; outline: none; }
 .edit-add-item-row .ea-name { font-size: 13px; font-weight: 600; color: var(--secondary); }
 .edit-add-item-row .ea-price { font-size: 13px; font-weight: 700; color: var(--secondary); }
 .edit-add-item-row .ea-plus { margin-left: 10px; color: var(--primary-dark); font-size: 16px; }
+.edit-add-search { position: relative; margin-bottom: 8px; }
+.edit-add-search input { width: 100%; padding: 8px 12px 8px 34px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; background: #fff; transition: var(--transition); }
+.edit-add-search input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(252,192,0,0.15); }
+.edit-add-search i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: 13px; }
 .edit-order-footer { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-top: 1px solid var(--border); background: #FFF9E8; gap: 12px; }
 .edit-order-footer .eof-left { display: flex; align-items: center; gap: 10px; }
 .edit-order-footer .eof-right { display: flex; align-items: center; gap: 10px; }
@@ -843,11 +847,18 @@ function handleItemClick(id) {
 }
 
 /* ============================================================
-   UNIFIED PLATE SELECTION MODAL (Full / Half / Alt 1pc / Alt 3pc)
+   UNIFIED PLATE SELECTION MODAL (Full / Half / Alternate 1 Piece)
+   Alternate price rule: qty===3 ? 40 : qty*15
    ============================================================ */
+function altPriceForQty(q) {
+  q = Number(q) || 0;
+  if (q <= 0) return 0;
+  return q === 3 ? 40 : q * 15;
+}
+
 function openPlateSelectionModal(item, mode) {
   PLATE_CONTEXT = { mode, item };
-  PLATE_SELECTIONS = { Full: 0, Half: 0, Alt1: 0, Alt3: 0 };
+  PLATE_SELECTIONS = { Full: 0, Half: 0, Alt: 0 };
   renderPlateModal();
 }
 
@@ -864,10 +875,9 @@ function renderPlateModal() {
     rows += plateRowHTML('Half', 'Half Plate', item.halfPieces || '', item.halfPrice, sel.Half);
   }
   if (item.altEligible) {
-    const a1 = item.alt1Price != null ? item.alt1Price : 15;
-    const a3 = item.alt3Price != null ? item.alt3Price : 40;
-    rows += plateRowHTML('Alt1', 'Alternate 1 Piece', '1 pc', a1, sel.Alt1);
-    rows += plateRowHTML('Alt3', 'Alternate 3 Pieces', '3 pc', a3, sel.Alt3);
+    const altQty = sel.Alt || 0;
+    const altPrice = altQty > 0 ? altPriceForQty(altQty) : 15;
+    rows += plateRowHTML('Alt', 'Alternate 1 Piece', '1 pc', altPrice, altQty);
   }
 
   const total = calcPlateTotal(item, sel);
@@ -914,9 +924,8 @@ function changePlateQty(key, delta) {
 }
 
 function calcPlateTotal(item, sel) {
-  const a1 = item.alt1Price != null ? item.alt1Price : 15;
-  const a3 = item.alt3Price != null ? item.alt3Price : 40;
-  return (sel.Full * item.price) + (sel.Half * (item.halfPrice || 0)) + (sel.Alt1 * a1) + (sel.Alt3 * a3);
+  const altQty = sel.Alt || 0;
+  return (sel.Full * item.price) + (sel.Half * (item.halfPrice || 0)) + altPriceForQty(altQty);
 }
 
 function closePlateModal() {
@@ -929,20 +938,16 @@ function applyPlateSelections() {
   if (!PLATE_CONTEXT || !PLATE_SELECTIONS) return;
   const { mode, item } = PLATE_CONTEXT;
   const sel = PLATE_SELECTIONS;
-  const a1 = item.alt1Price != null ? item.alt1Price : 15;
-  const a3 = item.alt3Price != null ? item.alt3Price : 40;
 
   if (mode === 'cart') {
     if (sel.Full > 0) addBulkToCart(item.id, 'Full', item.price, item.name, sel.Full, item.emoji || '');
     if (sel.Half > 0) addBulkToCart(item.id + '-half', 'Half', item.halfPrice, `Half ${item.name}`, sel.Half, item.emoji || '');
-    if (sel.Alt1 > 0) addBulkToCart(item.id + '-alt1', 'Alt1', a1, `1 pc ${item.name} (Alt)`, sel.Alt1, item.emoji || '');
-    if (sel.Alt3 > 0) addBulkToCart(item.id + '-alt3', 'Alt3', a3, `3 pc ${item.name} (Alt)`, sel.Alt3, item.emoji || '');
+    if (sel.Alt > 0) addBulkToCart(item.id + '-alt', 'Alt', altPriceForQty(sel.Alt), `Alt ${item.name}`, 1, item.emoji || '');
     renderCart();
   } else if (mode === 'edit') {
     if (sel.Full > 0) addBulkToEdit(item.id, 'Full', item.price, item.name, sel.Full, item.emoji || '');
     if (sel.Half > 0) addBulkToEdit(item.id + '-half', 'Half', item.halfPrice, `Half ${item.name}`, sel.Half, item.emoji || '');
-    if (sel.Alt1 > 0) addBulkToEdit(item.id + '-alt1', 'Alt1', a1, `1 pc ${item.name} (Alt)`, sel.Alt1, item.emoji || '');
-    if (sel.Alt3 > 0) addBulkToEdit(item.id + '-alt3', 'Alt3', a3, `3 pc ${item.name} (Alt)`, sel.Alt3, item.emoji || '');
+    if (sel.Alt > 0) addBulkToEdit(item.id + '-alt', 'Alt', altPriceForQty(sel.Alt), `Alt ${item.name}`, 1, item.emoji || '');
   }
   closePlateModal();
 }
@@ -1323,7 +1328,7 @@ function renderEditModal(order, mode) {
   Object.keys(MENU).forEach(cat => {
     (MENU[cat] || []).forEach(it => {
       menuRows.push(`
-        <div class="edit-add-item-row" onclick="editMenuClick('${it.id}')">
+        <div class="edit-add-item-row" data-name="${(it.name || '').toLowerCase()}" onclick="editMenuClick('${it.id}')">
           <span class="ea-name">${it.emoji || ''} ${it.name}</span>
           <span>
             <span class="ea-price">₹${it.price}</span>
@@ -1366,6 +1371,10 @@ function renderEditModal(order, mode) {
           </div>
           <div class="edit-order-right">
             <div class="edit-pane-title">Add Menu Item</div>
+            <div class="edit-add-search">
+              <i class="fas fa-search"></i>
+              <input type="text" id="edit-add-search-input" placeholder="Search menu item..." oninput="filterEditAddMenu()">
+            </div>
             <div class="edit-add-item-list" id="edit-add-menu-list">
               ${menuRows.join('') || '<div class="empty-state">No menu items</div>'}
             </div>
@@ -1387,6 +1396,21 @@ function renderEditModal(order, mode) {
       </div>
     </div>
   `;
+}
+
+function filterEditAddMenu() {
+  const q = (document.getElementById('edit-add-search-input').value || '').toLowerCase().trim();
+  const list = document.getElementById('edit-add-menu-list');
+  if (!list) return;
+  const rows = list.querySelectorAll('.edit-add-item-row');
+  rows.forEach(row => {
+    const name = row.getAttribute('data-name') || '';
+    if (!q || name.includes(q)) {
+      row.style.display = '';
+    } else {
+      row.style.display = 'none';
+    }
+  });
 }
 
 function editMenuClick(menuId) {
